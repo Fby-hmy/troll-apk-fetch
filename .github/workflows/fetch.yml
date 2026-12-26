@@ -18,10 +18,8 @@ jobs:
             curl -sSL --max-time 120 -w 'dl_code=%{http_code} size=%{size_download}\n' -o apkeep 'https://github.com/EFForg/apkeep/releases/download/1.1.0/apkeep-x86_64-unknown-linux-gnu'
             chmod +x apkeep
             ./apkeep --version || true
-            echo '--- apkeep apkpure'
-            timeout 240 ./apkeep -a com.mfk.troll -d apkpure ./dist 2>&1 || echo "apkeep apkpure exit=$?"
-            echo '--- apkeep apkcombo'
-            timeout 180 ./apkeep -a com.mfk.troll -d apkcombo ./dist 2>&1 || echo "apkeep apkcombo exit=$?"
+            echo '--- apkeep apk-pure'
+            timeout 240 ./apkeep -a com.mfk.troll -d apk-pure ./dist 2>&1 || echo "apkeep apk-pure exit=$?"
             echo '--- ls'
             ls -la dist
             for f in dist/*; do [ -f "$f" ] && { echo "== $f"; file "$f"; head -c 16 "$f" | xxd | head -1; }; done
@@ -37,11 +35,10 @@ jobs:
             [ -s "$f" ] || continue
             if [ "$(head -c 2 "$f")" = "PK" ]; then echo "valid zip: $f"; GOOD="$f"; fi
           done
-          gh release delete debug --yes 2>/dev/null || true
           if [ -n "$GOOD" ]; then
             cp "$GOOD" dist/troll-1.5.2.xapk
             gh release create troll-1.5.2 dist/troll-1.5.2.xapk --title 'Troll 1.5.2 XAPK' --notes 'Troll AR laser tag (com.mfk.troll) XAPK v1.5.2' || gh release upload troll-1.5.2 dist/troll-1.5.2.xapk --clobber
           else
-            gh release create debug2 --title 'debug logs 2' --notes 'apkeep diagnostics' || true
-            gh release upload debug2 logs.txt --clobber || true
+            gh release create debug3 --title 'debug logs 3' --notes 'apkeep diagnostics' || true
+            gh release upload debug3 logs.txt --clobber || true
           fi
