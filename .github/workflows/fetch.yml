@@ -1,0 +1,53 @@
+name: fetch-troll
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Direct attempts
+        run: |
+          mkdir -p dist
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          echo '### d.apkpure.com'
+          curl -sS -L --max-time 120 -A "$UA" -D dist/h1.txt -o dist/try1.bin -w 'code=%{http_code} size=%{size_download} final=%{url_effective}\n' 'https://d.apkpure.com/b/XAPK/com.mfk.troll?version=latest' || true
+          head -30 dist/h1.txt || true
+          file dist/try1.bin || true
+          head -c 300 dist/try1.bin | strings | head -5 || true
+          echo '### apkpure page'
+          curl -sS -L --max-time 60 -A "$UA" -o dist/page.html -w 'code=%{http_code} size=%{size_download} final=%{url_effective}\n' 'https://apkpure.com/troll/com.mfk.troll' || true
+          grep -oE 'https?://[^"<> ]+\.(apk|xapk)[^"<> ]*' dist/page.html | sort -u | head -20 || true
+          grep -oE 'd\.apkpure\.com[^"<> ]*' dist/page.html | sort -u | head -20 || true
+      - name: apkeep fallback
+        run: |
+          curl -sSL --max-time 60 https://api.github.com/repos/EFForg/apkeep/releases/latest -o rel.json || true
+          URL=$(grep -oE 'https://[^"]+apkeep-x86_64-unknown-linux[^"]*\.(tar\.gz|tgz)' rel.json | head -1)
+          echo "asset=$URL"
+          if [ -n "$URL" ]; then curl -sSL --max-time 120 "$URL" -o apkeep.tgz && tar xzf apkeep.tgz && ls -la; fi
+          BIN=$(find . -maxdepth 2 -type f -name 'apkeep*' ! -name '*.tgz' | head -1)
+          echo "bin=$BIN"
+          if [ -n "$BIN" ]; then chmod +x "$BIN"; "$BIN" --version || true; "$BIN" -a com.mfk.troll -d apkpure ./dist || true; fi
+          ls -la dist || true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -la dist || true
+          GOOD=""
+          for f in dist/*.apk dist/*.xapk dist/try1.bin; do
+            [ -s "$f" ] || continue
+            if [ "$(head -c 2 "$f")" = "PK" ]; then echo "valid zip: $f"; GOOD="$f"; fi
+          done
+          if [ -n "$GOOD" ]; then
+            cp "$GOOD" dist/troll-1.5.2.xapk
+            gh release create troll-1.5.2 dist/troll-1.5.2.xapk --title 'Troll 1.5.2 XAPK' --notes 'Troll AR laser tag (com.mfk.troll) XAPK, v1.5.2' || gh release upload troll-1.5.2 dist/troll-1.5.2.xapk --clobber
+          else
+            gh release create debug --title 'debug logs' --notes 'download diagnostics' || true
+            gh release upload debug dist/h1.txt dist/page.html --clobber || true
+          fi
